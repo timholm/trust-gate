@@ -1,0 +1,18 @@
+# trust-gate
+
+> Drop-in OpenAI-compatible proxy that scores LLM responses for hallucination risk using Semantic Token Clustering (STC) on single-pass logprobs.
+
+## Docs
+
+- [README](README.md): Overview, install, usage, API reference, architecture, references
+- [SPEC](SPEC.md): Original requirements, research paper (arXiv 2603.20161), reference repos, market analysis
+
+## Source Files
+
+- [internal/cluster/semantic.go](internal/cluster/semantic.go): ClusterMap type; AggregateClusterProb — the core STC operation that aggregates probability mass across semantically-equivalent tokens; NormalizeToken for BPE/SentencePiece canonicalization
+- [internal/cluster/vocabulary.go](internal/cluster/vocabulary.go): BuiltinClusters() returning pre-built synonym groups covering affirmations, negations, hedging, numbers, booleans, punctuation, common verbs, adjectives, and discourse markers across GPT/Llama/Mistral vocabularies
+- [internal/config/config.go](internal/config/config.go): Config struct with Listen/Upstream/Scoring/Policy/Clusters sections; Load(path) reads JSON config with fallback to Default(); sensible defaults (addr :8080, min_confidence 0.7, top_logprobs 20)
+- [internal/policy/engine.go](internal/policy/engine.go): Engine evaluates scoring.Result against min_confidence threshold and returns a Decision with one of four actions: passthrough, flag, block, or route
+- [internal/proxy/openai.go](internal/proxy/openai.go): OpenAI-compatible request/response/streaming types; TrustGateMeta extension injected as trust_gate field in responses; ErrorResponse for blocked requests
+- [internal/scoring/uncertainty.go](internal/scoring/uncertainty.go): Score() pipeline — per-token STC cluster-prob computation, segment grouping by window size and sentence boundaries, geometric mean aggregation to OverallConfidence
+- [internal/webhook/notifier.go](internal/webhook/notifier.go): Notifier sends low_confidence Event payloads (model, confidence, segments, policy action, response text) via HTTP POST to a configured webhook URL
